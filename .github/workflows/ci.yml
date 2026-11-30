@@ -83,6 +83,10 @@ jobs:
           # The Census forwarder is wired in; without LINEA_CENSUS it answers locally.
           test "$(curl -s -o /dev/null -w '%{http_code}' $base/_e.js)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data '{}' $base/_e)" = 204
+          # The feedback forwarder too: without Dashboard an empty script, and a report has nowhere to go.
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/_f.js)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' --data '{}' $base/_f)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data 'x' $base/_f)" = 415
           # Without Dashboard: its values block in every page with the built-in ones, and the manifest.
           curl -sf $base/ | grep -q '<script type="application/json" id="ewo-config">{"lang":"system","theme":"system"}</script>'
           curl -s $base/e/AAAAAAAAAAAAAAAAAAAAAA | grep -q 'id="ewo-config"'

@@ -68,6 +68,11 @@
       </section>
     {/if}
 
+    <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
+    <section class="feedback">
+      <ewo-feedback></ewo-feedback>
+    </section>
+
     <p class="privacy">{t('settings.privacy')}</p>
     <p class="privacy">{t('settings.fonts')}</p>
   {/if}
@@ -96,6 +101,10 @@
     display: grid;
     gap: 6px;
     padding-bottom: 16px;
+  }
+
+  .feedback:has(ewo-feedback:not(:defined)) {
+    display: none;
   }
 
   h3 {

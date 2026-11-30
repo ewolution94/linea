@@ -1,6 +1,6 @@
 // Production server: the built page from ../dist, the timelines' API and live streams (api.mjs) on
 // a SQLite file (store.mjs), each timeline's page with its name in the title and link preview, the
-// Census forwarder, and Dashboard's defaults in the page (Folio's config-server; the manifest is
+// Census and feedback forwarders, and Dashboard's defaults in the page (Folio's config-server; the manifest is
 // public/ewo.config.json). No dependencies.
 //
 //   PORT=8080 HOST=0.0.0.0 LINEA_DATA=./data node server/server.mjs
@@ -14,6 +14,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createCensus } from './census.mjs';
+import { createFeedback } from './feedback.mjs';
 import { openStore } from './store.mjs';
 import { createApi } from './api.mjs';
 import { createConfig } from '../vendor/ewo/elements/config-server.js';
@@ -68,6 +69,8 @@ const SECURITY_HEADERS = {
 const store = openStore(path.join(DATA, 'linea.sqlite'));
 const api = createApi({ store });
 const census = createCensus({ target: process.env.LINEA_CENSUS ?? '', site: 'linea' });
+// The feedback button's script and its reports, relayed to Dashboard (server/feedback.mjs).
+const feedback = createFeedback({ target: process.env.DASHBOARD_URL ?? '', site: 'linea' });
 const compressed = new Map();
 
 // Dashboard's values for Linea (the language and theme a device that hasn't picked starts from),
@@ -217,6 +220,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (await census(req, res)) return;
+    if (await feedback(req, res)) return;
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (await api.handle(req, res, url)) return;
     if (req.method !== 'GET' && req.method !== 'HEAD') {

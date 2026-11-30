@@ -150,7 +150,7 @@ export const STRINGS = {
     'settings.sunday': 'Sunday',
     'settings.followsDevice': 'Follows this device',
     'settings.keys': 'Keyboard',
-    'settings.privacy': "Timelines are kept on Linea's server so that their links work. Anyone with a link opens its timeline; nothing else about you is stored. Visits are counted without cookies.",
+    'settings.privacy': "Timelines are kept on Linea's server so that their links work. Anyone with a link opens its timeline; nothing else about you is stored. Visits are counted without cookies. If you send feedback, your text, the optional contact, the page's address (timeline keys left out), screen size, language, theme, browser and recent errors on the page go to Linea's owner; nothing is sent until you press Send.",
     'settings.fonts': 'Archivo by Omnibus-Type, SIL Open Font License.',
 
     'keys.move': 'Move the selected item a day (a week with ⇧)',
@@ -313,7 +313,7 @@ export const STRINGS = {
     'settings.sunday': 'Sonntag',
     'settings.followsDevice': 'Wie auf diesem Gerät',
     'settings.keys': 'Tastatur',
-    'settings.privacy': 'Zeitleisten liegen auf dem Server von Linea, damit ihre Links funktionieren. Wer einen Link hat, öffnet die Zeitleiste; sonst wird nichts über dich gespeichert. Besuche werden ohne Cookies gezählt.',
+    'settings.privacy': 'Zeitleisten liegen auf dem Server von Linea, damit ihre Links funktionieren. Wer einen Link hat, öffnet die Zeitleiste; sonst wird nichts über dich gespeichert. Besuche werden ohne Cookies gezählt. Wenn du Feedback sendest, gehen dein Text, der freiwillige Kontakt, die Adresse der Seite (ohne Zeitleisten-Schlüssel), Bildschirmgröße, Sprache, Design, Browser und letzte Fehler auf der Seite an den Betreiber von Linea; es wird nichts gesendet, bevor du auf Senden drückst.',
     'settings.fonts': 'Archivo von Omnibus-Type, SIL Open Font License.',
 
     'keys.move': 'Ausgewählten Eintrag um einen Tag verschieben (mit ⇧ eine Woche)',

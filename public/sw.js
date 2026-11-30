@@ -127,6 +127,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // Census's beacon and page views go straight to the network; a cached copy would be stale.
   if (url.pathname === '/healthz' || url.pathname === '/_e.js' || url.pathname === '/_e') return;
+  // The feedback button's script comes from Dashboard and changes with it: never from the cache.
+  if (url.pathname === '/_f.js' || url.pathname === '/_f') return;
   if (url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/cdn-cgi/')) return;
 
