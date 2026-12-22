@@ -118,7 +118,8 @@ export function createApi({ store, now = Date.now }) {
 
   async function create(req, res) {
     const body = await readJson(req, BODY_LIMIT);
-    const address = req.socket.remoteAddress ?? '';
+    // Behind the tunnel the socket is always cloudflared; Cloudflare's header names the visitor.
+    const address = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
     if (!rateOk(address)) throw new HttpError(429, 'too many new timelines');
     const lang = body.lang === 'de' ? 'de' : 'en';
     let doc = blank(lang);

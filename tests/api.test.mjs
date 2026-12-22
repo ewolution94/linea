@@ -22,7 +22,7 @@ after(() => {
   server.close();
 });
 
-const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+const post = (path, body, headers) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}) });
 const make = async (body) => (await post('/api/new', body)).json();
 
 /** Reads a live stream's events until `count` have arrived (pings left out). */
@@ -150,4 +150,13 @@ test('one address makes at most 20 timelines an hour', async () => {
   assert.equal((await post('/api/new')).status, 429);
   clock += 3_600_001;
   assert.equal((await post('/api/new')).status, 201);
+});
+
+test('behind the tunnel the limit counts each visitor, not the tunnel', async () => {
+  clock += 4 * 3_600_000;
+  const from = (ip) => ({ 'cf-connecting-ip': ip });
+  for (let i = 0; i < 20; i++) assert.equal((await post('/api/new', {}, from('203.0.113.1'))).status, 201);
+  assert.equal((await post('/api/new', {}, from('203.0.113.1'))).status, 429);
+  assert.equal((await post('/api/new', {}, from('203.0.113.2'))).status, 201, 'someone else still gets a timeline');
+  assert.equal((await post('/api/new')).status, 201, 'and so does the LAN, by its socket');
 });
