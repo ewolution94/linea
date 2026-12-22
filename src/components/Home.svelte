@@ -136,6 +136,7 @@
 
 <style>
   .home {
+    --home-w: 1080px;
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -149,7 +150,9 @@
     align-items: center;
     justify-content: space-between;
     height: 58px;
-    padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+    /* On a wide monitor the brand and the buttons end where main does (--home-w, with --gutter
+       inside); the bar's ground and line still run edge to edge. */
+    padding: env(safe-area-inset-top, 0px) calc(max(0px, (100% - var(--home-w)) / 2) + var(--gutter)) 0;
     background: var(--axbg);
     border-bottom: 1px solid var(--rule);
   }
@@ -169,7 +172,7 @@
 
   main {
     width: 100%;
-    max-width: 1080px;
+    max-width: var(--home-w);
     box-sizing: border-box;
     margin: 0 auto;
     padding: 0 var(--gutter) 64px;
