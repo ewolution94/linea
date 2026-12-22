@@ -4,5 +4,6 @@
   "settings": {
     "lang": { "family": true },
     "theme": { "family": true }
-  }
+  },
+  "notices": []
 }
