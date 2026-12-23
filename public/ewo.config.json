@@ -5,5 +5,12 @@
     "lang": { "family": true },
     "theme": { "family": true }
   },
-  "notices": []
+  "notices": [
+    {
+      "note": "Settings says what happens with your data behind a small i beside Feedback.",
+      "title": { "en": "Your data, one tap away", "de": "Deine Daten, ein Tipp entfernt" },
+      "body": { "de": "In den Einstellungen steht jetzt hinter dem kleinen i neben Feedback, was mit deinen Daten passiert." },
+      "href": "/"
+    }
+  ]
 }

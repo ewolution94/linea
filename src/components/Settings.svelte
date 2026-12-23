@@ -68,13 +68,13 @@
       </section>
     {/if}
 
-    <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
+    <!-- Bugs and ideas, to Dashboard. What Linea does with your data goes behind its round i; until /_f has
+         defined the element, those words show as plain text. -->
     <section class="feedback">
-      <ewo-feedback></ewo-feedback>
+      <ewo-feedback><p slot="info">{t('settings.privacy')}</p></ewo-feedback>
     </section>
 
-    <p class="privacy">{t('settings.privacy')}</p>
-    <p class="privacy">{t('settings.fonts')}</p>
+    <p class="fine">{t('settings.fonts')}</p>
   {/if}
 </ewo-sheet>
 
@@ -101,10 +101,6 @@
     display: grid;
     gap: 6px;
     padding-bottom: 16px;
-  }
-
-  .feedback:has(ewo-feedback:not(:defined)) {
-    display: none;
   }
 
   h3 {
@@ -174,7 +170,8 @@
     font-weight: 600;
   }
 
-  .privacy {
+  .fine,
+  .feedback:has(ewo-feedback:not(:defined)) {
     font-size: 13px;
     color: var(--ink2);
     padding: 4px 0 8px;

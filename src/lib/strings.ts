@@ -150,7 +150,7 @@ export const STRINGS = {
     'settings.sunday': 'Sunday',
     'settings.followsDevice': 'Follows this device',
     'settings.keys': 'Keyboard',
-    'settings.privacy': "Timelines are kept on Linea's server so that their links work; anyone with a link opens its timeline. Visits are counted without cookies. Feedback goes to Linea's owner only when you press Send, with your text, the optional contact, the page's address (timeline keys left out), screen size, language, theme, browser and recent errors. If something breaks on a page, the error, the page's address, your browser and screen size go to the owner on their own, so it can be fixed. Nothing else about you is stored.",
+    'settings.privacy': "Timelines are kept on Linea's server so that their links work; anyone with a link opens its timeline. A page's address goes out without the timeline's key. Visits are counted without cookies. Nothing else about you is stored.",
     'settings.fonts': 'Archivo by Omnibus-Type, SIL Open Font License.',
 
     'keys.move': 'Move the selected item a day (a week with ⇧)',
@@ -313,7 +313,7 @@ export const STRINGS = {
     'settings.sunday': 'Sonntag',
     'settings.followsDevice': 'Wie auf diesem Gerät',
     'settings.keys': 'Tastatur',
-    'settings.privacy': 'Zeitleisten liegen auf dem Server von Linea, damit ihre Links funktionieren; wer einen Link hat, öffnet die Zeitleiste. Besuche werden ohne Cookies gezählt. Feedback geht erst an den Betreiber von Linea, wenn du auf Senden drückst, mit deinem Text, dem freiwilligen Kontakt, der Adresse der Seite (ohne Zeitleisten-Schlüssel), Bildschirmgröße, Sprache, Design, Browser und den letzten Fehlern. Wenn auf einer Seite etwas schiefgeht, gehen die Fehlermeldung, die Adresse der Seite, dein Browser und die Bildschirmgröße von sich aus an den Betreiber, damit es behoben werden kann. Sonst wird nichts über dich gespeichert.',
+    'settings.privacy': 'Zeitleisten liegen auf dem Server von Linea, damit ihre Links funktionieren; wer einen Link hat, öffnet die Zeitleiste. Die Adresse einer Seite geht ohne den Schlüssel der Zeitleiste raus. Besuche werden ohne Cookies gezählt. Sonst wird nichts über dich gespeichert.',
     'settings.fonts': 'Archivo von Omnibus-Type, SIL Open Font License.',
 
     'keys.move': 'Ausgewählten Eintrag um einen Tag verschieben (mit ⇧ eine Woche)',
