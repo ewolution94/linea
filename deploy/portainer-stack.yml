@@ -14,6 +14,9 @@ services:
     image: ghcr.io/ewolution94/linea:latest
     container_name: linea
     restart: unless-stopped
+    # Memory and memory plus swap: past it only this container restarts (plans/threat-model.md).
+    mem_limit: 256m
+    memswap_limit: 256m
     healthcheck:
       # Every ~14 minutes, each container on its own interval so they never line up (plans/nas-load.md).
       interval: 831s
