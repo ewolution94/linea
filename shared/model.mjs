@@ -248,7 +248,11 @@ function undoOf(doc, op) {
     case 'item': {
       const item = doc.items.find((i) => i.id === op.id);
       if (!item) return [];
-      return [{ op: 'item', id: op.id, set: Object.fromEntries(Object.keys(op.set).map((k) => [k, item[k]])) }];
+      // Whatever it changes, not only what it names: a start past the end pushes the end along.
+      const after = { ...item };
+      apply({ ...doc, items: [after] }, op);
+      const keys = Object.keys(item).filter((k) => k in op.set || after[k] !== item[k]);
+      return [{ op: 'item', id: op.id, set: Object.fromEntries(keys.map((k) => [k, item[k]])) }];
     }
     case 'item-': {
       const item = doc.items.find((i) => i.id === op.id);

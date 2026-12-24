@@ -28,7 +28,8 @@
   let sc: HTMLDivElement;
   let cv: HTMLDivElement;
   let fonts = $state(0);
-  const TODAY = today();
+  /** Follows the clock: a plan can stay open overnight. */
+  let TODAY = $state(today());
 
   const g = $derived(phone ? PHONE : DESK);
   const doc = $derived(board.doc);
@@ -175,6 +176,12 @@
     untrack(() => {
       if (lastOrigin && origin !== lastOrigin && sc) {
         const shift = (lastOrigin - origin) * view.ppd;
+        // Something lifted meanwhile stays under the pointer, on the new drawing.
+        if (drag) {
+          drag.p0.x += shift;
+          drag.sl += shift;
+          if (drag.L) drag.L = L;
+        }
         void tick().then(() => (sc.scrollLeft += shift));
       }
       lastOrigin = origin;
@@ -309,7 +316,15 @@
 
   // Something someone else deleted can't stay selected.
   $effect(() => {
-    if (view.sel && !doc.items.some((i) => i.id === view.sel)) untrack(() => select(null));
+    const items = doc.items;
+    const gone = (id: string | null | undefined) => !!id && !items.some((i) => i.id === id);
+    if (gone(view.sel)) untrack(() => select(null));
+    // Nor stay in the hand.
+    if (drag && gone(drag.id)) {
+      const d = drag;
+      drag = null;
+      untrack(() => finish(d));
+    }
   });
 
   /* ── pointer ── */
@@ -692,7 +707,7 @@
     } else if (mod && e.key.toLowerCase() === 'd') {
       e.preventDefault();
       duplicate(it.id);
-    } else if (e.key === 'Enter' && !phone) {
+    } else if (e.key === 'Enter' && !phone && !target.closest('button, a, ewo-settings-button')) {
       e.preventDefault();
       view.editing = it.id;
     }
@@ -759,6 +774,9 @@
     addEventListener('pointercancel', pinchUp, true);
     addEventListener('keydown', onKey);
     document.addEventListener('touchmove', touchMove, opts);
+    const clock = () => (TODAY = today());
+    const ticking = setInterval(clock, 60_000);
+    document.addEventListener('visibilitychange', clock);
     sc.addEventListener('wheel', onWheel, opts);
     sc.addEventListener('gesturestart', gestureStart);
     sc.addEventListener('gesturechange', gestureChange);
@@ -776,6 +794,8 @@
       removeEventListener('pointercancel', pinchUp, true);
       removeEventListener('keydown', onKey);
       document.removeEventListener('touchmove', touchMove);
+      document.removeEventListener('visibilitychange', clock);
+      clearInterval(ticking);
       sc.removeEventListener('wheel', onWheel);
       sc.removeEventListener('gesturestart', gestureStart);
       sc.removeEventListener('gesturechange', gestureChange);
@@ -857,7 +877,11 @@
                   use:focusSelect
                   onkeydown={(e) => {
                     if (e.key === 'Enter') commitLane(box.id, e.currentTarget.value);
-                    else if (e.key === 'Escape') view.editLane = null;
+                    else if (e.key === 'Escape') {
+                      // Leaving the field saves what's in it: back to what it was first.
+                      e.currentTarget.value = entry.lane.name;
+                      view.editLane = null;
+                    }
                   }}
                   onblur={(e) => commitLane(box.id, e.currentTarget.value)}
                 />
@@ -942,7 +966,10 @@
                   onkeydown={(e) => {
                     e.stopPropagation();
                     if (e.key === 'Enter') commitName(it.id, e.currentTarget.value);
-                    else if (e.key === 'Escape') view.editing = null;
+                    else if (e.key === 'Escape') {
+                      e.currentTarget.value = it.name;
+                      view.editing = null;
+                    }
                   }}
                   onblur={(e) => commitName(it.id, e.currentTarget.value)}
                 />

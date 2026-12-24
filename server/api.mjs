@@ -49,11 +49,14 @@ async function readJson(req, limit) {
     if (size > limit) throw new HttpError(413, 'too large');
     chunks.push(chunk);
   }
+  let body;
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
   } catch {
     throw new HttpError(400, 'not JSON');
   }
+  if (!body || typeof body !== 'object') throw new HttpError(400, 'not an object');
+  return body;
 }
 
 function json(res, status, body) {
@@ -63,7 +66,7 @@ function json(res, status, body) {
 }
 
 export function createApi({ store, now = Date.now }) {
-  /** Open timelines by their row id: { id, doc, seq, keys, streams, recent }. */
+  /** Open timelines by their row id: { id, doc, seq, keys, streams }. */
   const rooms = new Map();
   /** New timelines per address in the last hour; the addresses stay here and nowhere else. */
   const made = new Map();
@@ -73,7 +76,7 @@ export function createApi({ store, now = Date.now }) {
     if (r) return r;
     const row = store.get(id);
     if (!row) return null;
-    r = { id, doc: row.doc, seq: row.seq, edit: row.edit, view: row.view, streams: new Set(), recent: new Map() };
+    r = { id, doc: row.doc, seq: row.seq, edit: row.edit, view: row.view, streams: new Set() };
     rooms.set(id, r);
     return r;
   }
@@ -93,7 +96,11 @@ export function createApi({ store, now = Date.now }) {
   }
 
   function who(r) {
-    return [...r.streams].map((s) => ({ cid: s.cid, name: s.name, role: s.role, hold: s.hold }));
+    // A page that lost its connection and came back is here twice until the old one is noticed: the
+    // newest counts.
+    const pages = new Map();
+    for (const s of r.streams) pages.set(s.cid, { cid: s.cid, name: s.name, role: s.role, hold: s.hold });
+    return [...pages.values()];
   }
 
   function broadcastWho(r) {
@@ -103,7 +110,7 @@ export function createApi({ store, now = Date.now }) {
 
   /** Drops a room from memory once nobody has it open. */
   function release(r) {
-    if (!r.streams.size) rooms.delete(r.id);
+    if (!r.streams.size && rooms.get(r.id) === r) rooms.delete(r.id);
   }
 
   function rateOk(address) {
@@ -179,14 +186,12 @@ export function createApi({ store, now = Date.now }) {
     res.on('error', close);
   }
 
-  async function ops(req, res, found) {
-    const { room: r, role } = found;
-    if (role !== 'edit') throw new HttpError(403, 'view link');
-    const body = await readJson(req, BODY_LIMIT);
+  function ops(res, found, body) {
+    const { room: r } = found;
     if (!CID.test(body.cid ?? '') || typeof body.b !== 'string' || body.b.length > 32 || !Array.isArray(body.ops)) throw new HttpError(400, 'batch');
     if (body.ops.length > LIMITS.batch) throw new HttpError(413, 'too many operations');
     // A batch sent again after a dropped answer is answered with its number, not applied twice.
-    const seen = r.recent.get(`${body.cid}:${body.b}`);
+    const seen = store.seqOf(r.id, body.cid, body.b);
     if (seen) return json(res, 200, { seq: seen });
 
     const clean = body.ops.map(cleanOp);
@@ -199,17 +204,13 @@ export function createApi({ store, now = Date.now }) {
     store.save(r.id, next, seq, body.cid, body.b, clean);
     r.doc = next;
     r.seq = seq;
-    r.recent.set(`${body.cid}:${body.b}`, seq);
-    if (r.recent.size > 400) r.recent.delete(r.recent.keys().next().value);
     const batch = { seq, cid: body.cid, b: body.b, ops: clean };
     for (const s of r.streams) send(s, 'ops', batch);
     json(res, 200, { seq });
   }
 
-  async function presence(req, res, found) {
-    const { room: r, role } = found;
-    if (role !== 'edit') throw new HttpError(403, 'view link');
-    const body = await readJson(req, 4096);
+  function presence(res, found, body) {
+    const { room: r } = found;
     const mine = [...r.streams].filter((s) => s.cid === body.cid);
     for (const s of mine) {
       if (typeof body.name === 'string') s.name = body.name.replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -253,8 +254,17 @@ export function createApi({ store, now = Date.now }) {
         const method = req.method;
         if (action === '' && method === 'GET') load(res, found);
         else if (action === 'live' && method === 'GET') live(req, res, found, url);
-        else if (action === 'ops' && method === 'POST') await ops(req, res, found);
-        else if (action === 'presence' && method === 'POST') await presence(req, res, found);
+        else if ((action === 'ops' || action === 'presence') && method === 'POST') {
+          if (found.role !== 'edit') throw new HttpError(403, 'view link');
+          const body = await readJson(req, action === 'ops' ? BODY_LIMIT : 4096);
+          // Looked up again: while the body came in, the timeline may have been let go and opened anew
+          // (a page that reconnects does both), and a change to the old copy would reach nobody.
+          release(found.room);
+          found = resolve(parts[2]);
+          if (!found) throw new HttpError(404, 'no timeline');
+          if (action === 'ops') ops(res, found, body);
+          else presence(res, found, body);
+        }
         else if (action === 'rekey' && method === 'POST') rekey(res, found);
         else throw new HttpError(action ? 405 : 404, 'not here');
       } catch (error) {

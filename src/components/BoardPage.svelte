@@ -79,6 +79,7 @@
       spellcheck="false"
       onchange={(e) => rename(e.currentTarget.value)}
       onkeydown={(e) => {
+        if (e.key === 'Escape') e.currentTarget.value = name;
         if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
       }}
     />
@@ -125,7 +126,7 @@
           {/if}
           {@render scales()}
           <button type="button" class="pill" title={t('board.todayLong')} onclick={() => view.toToday()}><Icon name="today" /><span>{t('board.today')}</span></button>
-          <button type="button" class="pill solid" onclick={() => (view.sheet = 'share')}><Icon name="link" /><span>{t('board.share')}</span></button>
+          <button type="button" class="pill solid" aria-label={t('board.share')} onclick={() => (view.sheet = 'share')}><Icon name="link" /><span>{t('board.share')}</span></button>
           {@render settingsButton()}
         </div>
       {/if}
@@ -306,6 +307,26 @@
     .hrow .pill:not(.solid) {
       width: 34px;
       padding: 0;
+    }
+
+    .hrow {
+      gap: 8px;
+    }
+  }
+
+  /* German's longer words and five people: Share is its icon, as on the phone. */
+  @media (max-width: 820px) {
+    .hrow .pill span {
+      display: none;
+    }
+
+    .hrow .pill.solid {
+      width: 34px;
+      padding: 0;
+    }
+
+    .hrow .scales button {
+      padding-inline: 6px;
     }
   }
 

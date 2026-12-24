@@ -19,9 +19,13 @@ const DEFAULTS: Prefs = { language: 'system', week: 'auto', name: '' };
 function load(): Prefs {
   let saved: Partial<Prefs> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
   } catch {}
-  const prefs = { ...DEFAULTS, ...saved };
+  // Each value only if it's one we know: a language that isn't one would leave the page without words.
+  const prefs: Prefs = { ...DEFAULTS };
+  if (saved.language === 'en' || saved.language === 'de') prefs.language = saved.language;
+  if (saved.week === 'monday' || saved.week === 'sunday') prefs.week = saved.week;
+  if (typeof saved.name === 'string') prefs.name = saved.name;
   if (!prefs.name) {
     try {
       prefs.name = sharedName();
@@ -31,6 +35,11 @@ function load(): Prefs {
 }
 
 export const prefs = $state<Prefs>(load());
+
+// A pick made in another tab: without it, the next one here would write this tab's older ones back.
+addEventListener('storage', (event) => {
+  if (event.key === KEY && event.newValue !== null) Object.assign(prefs, load());
+});
 
 /** What's open: the settings sheet. */
 export const ui = $state({ settings: false });

@@ -4,7 +4,8 @@
  *
  * A change shows at once (it's applied over the confirmed timeline), goes to the server in order, one
  * request at a time, and comes back on the stream with its number; then it's part of the confirmed
- * timeline. Others' changes arrive the same way. The stream is the family's live connection
+ * timeline. Until then it's kept on the device too, so a page closed without a connection sends its
+ * changes the next time the timeline is opened. Others' changes arrive the same way. The stream is the family's live connection
  * (plans/live-connection.md): a named heartbeat every 20 s, reconnects with backoff, a 45 s watchdog,
  * and a wake on `online` and on coming back to the tab. A page that reconnects gets what it missed.
  *
@@ -13,7 +14,7 @@
  */
 
 import { apply, cleanOp, inverse, LIMITS, type Doc, type Op } from '../../shared/model.mjs';
-import { keepCopy, loadCopy, recent, rekeyed, remember, viewOf } from './recent.svelte.ts';
+import { dropUnsent, keepCopy, keepUnsent, loadCopy, loadUnsent, recent, rekeyed, remember, viewOf, type Unsent } from './recent.svelte.ts';
 import { prefs } from './prefs.svelte.ts';
 
 export type Role = 'edit' | 'view';
@@ -37,9 +38,7 @@ const UNDO_STEPS = 100;
 const EMPTY: Doc = { name: '', lanes: [], items: [] };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-interface Pending {
-  b: string;
-  ops: Op[];
+interface Pending extends Unsent {
   /** Its number, once the server has answered. */
   seq?: number;
 }
@@ -129,6 +128,7 @@ export class Board {
       this.#confirmed = body.doc;
       this.#seq = body.seq;
       this.offline = false;
+      this.#takeUp();
       this.#recompute();
       this.status = 'ready';
       this.#keep();
@@ -146,6 +146,7 @@ export class Board {
         this.#confirmed = copy.doc;
         this.#seq = copy.seq;
         this.offline = true;
+        this.#takeUp();
         this.#recompute();
         this.status = 'ready';
         this.#connect();
@@ -155,6 +156,26 @@ export class Board {
         this.#retry = setTimeout(() => void this.#load(), 8000);
       }
     }
+  }
+
+  /** The changes an earlier page on this device couldn't send. */
+  #takeUp() {
+    if (this.role !== 'edit') return;
+    for (const p of loadUnsent(this.viewKey)) {
+      const ops = p.ops.map((op) => cleanOp(op)).filter((op): op is Op => !!op);
+      if (ops.length && !this.#pending.some((q) => q.b === p.b)) this.#pending.push({ ...p, ops });
+    }
+    void this.#flush();
+  }
+
+  /** The server has a change, or turned it down for good: the device needn't keep it any longer. */
+  #settled(p: Pending) {
+    if (p.cid === CID) this.#keepUnsent();
+    else dropUnsent(this.viewKey, p.cid, p.b);
+  }
+
+  #keepUnsent() {
+    keepUnsent(this.viewKey, CID, this.#pending.filter((p) => p.cid === CID && p.seq === undefined));
   }
 
   #connect() {
@@ -189,7 +210,9 @@ export class Board {
     });
     es.addEventListener('who', (e) => {
       live();
-      this.people = JSON.parse((e as MessageEvent).data);
+      // Somebody who reconnected can be listed twice for a while.
+      const list = JSON.parse((e as MessageEvent).data) as Person[];
+      this.people = [...new Map(list.map((p) => [p.cid, p])).values()];
     });
     es.addEventListener('gone', () => {
       if (this.#rekeying) return;
@@ -232,7 +255,7 @@ export class Board {
     }
     for (const op of batch.ops) apply(this.#confirmed, op);
     this.#seq = batch.seq;
-    if (batch.cid === CID) this.#pending = this.#pending.filter((p) => p.b !== batch.b);
+    this.#pending = this.#pending.filter((p) => p.b !== batch.b || p.cid !== batch.cid);
     this.offline = false;
     this.#recompute();
     this.#keepSoon();
@@ -247,7 +270,8 @@ export class Board {
   /** The last copy on this device, and the name on the home's list. */
   #keep() {
     this.#saveTimer = undefined;
-    if (!this.viewKey) return;
+    // With new links on their way, the old ones mustn't come back on the list.
+    if (!this.viewKey || this.#rekeying) return;
     remember({ view: this.viewKey, edit: this.editKey ?? undefined, name: this.#confirmed.name });
     keepCopy(this.viewKey, this.#confirmed, this.#seq);
   }
@@ -271,24 +295,33 @@ export class Board {
       }
     }
     this.problem = null;
-    this.#pending.push({ b: newId(10), ops: clean });
+    this.#pending.push({ cid: CID, b: newId(10), ops: clean });
+    this.#keepUnsent();
     this.#recompute();
     this.#counts();
     void this.#flush();
   }
 
   undo() {
-    const back = this.#undo.pop();
-    if (!back || this.readOnly) return;
-    this.#redo.push(inverse(this.doc, back));
-    this.change(back, { record: false });
+    if (this.readOnly) return;
+    this.#step(this.#undo, this.#redo);
   }
 
   redo() {
-    const again = this.#redo.pop();
-    if (!again || this.readOnly) return;
-    this.#undo.push(inverse(this.doc, again));
-    this.change(again, { record: false });
+    if (this.readOnly) return;
+    this.#step(this.#redo, this.#undo);
+  }
+
+  /** The next step that still changes something: what it was about may be gone by now. */
+  #step(from: Op[][], to: Op[][]) {
+    for (let ops = from.pop(); ops; ops = from.pop()) {
+      const back = inverse(this.doc, ops);
+      if (!back.length) continue;
+      to.push(back);
+      this.change(ops, { record: false });
+      break;
+    }
+    this.#counts();
   }
 
   #counts() {
@@ -300,24 +333,31 @@ export class Board {
     if (this.#sending) return;
     this.#sending = true;
     let delay = 1000;
-    while (!this.#closed) {
+    // Also after the page was left: what's waiting still goes out.
+    for (;;) {
       const next = this.#pending.find((p) => p.seq === undefined);
       if (!next) break;
       try {
+        const body = JSON.stringify({ cid: next.cid, b: next.b, ops: next.ops });
         const res = await fetch(`/api/t/${this.key}/ops`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ cid: CID, b: next.b, ops: next.ops }),
+          body,
+          // Goes through although the tab closes; browsers take up to 64 KB that way.
+          keepalive: body.length < 20_000,
         });
         if (res.ok) {
           next.seq = ((await res.json()) as { seq: number }).seq;
+          this.#settled(next);
           // Its echo may have come in already, as part of a whole timeline.
           if (next.seq <= this.#seq) this.#pending = this.#pending.filter((p) => p !== next);
           delay = 1000;
           continue;
         }
         if (res.status === 404 || res.status === 403) {
+          const lost = this.#pending;
           this.#pending = [];
+          for (const p of lost) this.#settled(p);
           this.#recompute();
           if (res.status === 404 && !this.#rekeying) this.status = 'gone';
           break;
@@ -325,12 +365,15 @@ export class Board {
         if (res.status === 400 || res.status === 413) {
           // Turned down for good (the timeline is full): it's taken back here too.
           this.#pending = this.#pending.filter((p) => p !== next);
+          this.#settled(next);
           this.#recompute();
           this.problem = res.status === 413 ? 'full' : 'rejected';
           continue;
         }
         throw new Error(String(res.status));
       } catch {
+        // Left: it's kept on the device, for the next time the timeline is opened.
+        if (this.#closed) break;
         await wait(delay);
         delay = Math.min(10_000, delay * 2);
       }
@@ -363,6 +406,9 @@ export class Board {
     if (this.role !== 'edit') return null;
     this.#rekeying = true;
     try {
+      // What's still on its way goes by the old link, so it goes first.
+      for (let i = 0; i < 50 && this.#pending.some((p) => p.seq === undefined); i++) await wait(100);
+      if (this.#pending.some((p) => p.seq === undefined)) throw new Error('changes waiting');
       const res = await fetch(`/api/t/${this.key}/rekey`, { method: 'POST' });
       if (!res.ok) throw new Error(String(res.status));
       const keys = (await res.json()) as { edit: string; view: string };

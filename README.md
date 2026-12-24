@@ -16,7 +16,8 @@ instead of an account. Live at [linea.ewolution.cloud](https://linea.ewolution.c
 - **Live.** Every change is a small operation the server numbers and sends to everyone with the
   timeline open over server-sent events; last write wins per field. Undo takes back your own
   steps. A page that drops off catches up from the kept operations (or a snapshot), and keeps its
-  last copy to read while offline.
+  last copy to read while offline. A change that couldn't be sent stays on the device and goes out
+  the next time the timeline is opened (for a week).
 - **Out and in.** The plan as a PNG (the whole plan on white) or a JSON file, which opens again as a
   new timeline.
 - **The family's shell.** English and German, light and dark, installs to the home screen with a
@@ -53,6 +54,9 @@ npm test            # unit tests: the model, the API (an in-memory store, real S
 npm run test:e2e    # Playwright against a fresh production build: drag, live, view link, touch, files
 npm run build && npm start   # the production server on :8080 (PORT to change it)
 ```
+
+`tests/e2e/app.mjs` is for Folio's shared runner (damaged storage, layout, splash, offline and Linea's own
+cases, in Chromium and WebKit): `node folio/e2e/run.mjs linea` from the folder that holds both repos.
 
 The end-to-end tests run locally before a push; CI runs the type check, the unit tests, the build
 and a smoke test of the production server.

@@ -46,6 +46,7 @@ export function openStore(file) {
     rekey: db.prepare('UPDATE timelines SET edit = ?, view = ? WHERE id = ?'),
     addOps: db.prepare('INSERT INTO ops (timeline, seq, cid, batch, ops) VALUES (?, ?, ?, ?, ?)'),
     since: db.prepare('SELECT seq, cid, batch, ops FROM ops WHERE timeline = ? AND seq > ? ORDER BY seq'),
+    batch: db.prepare('SELECT seq FROM ops WHERE timeline = ? AND cid = ? AND batch = ?'),
     oldest: db.prepare('SELECT MIN(seq) AS seq FROM ops WHERE timeline = ?'),
     prune: db.prepare('DELETE FROM ops WHERE timeline = ? AND seq <= ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM timelines'),
@@ -88,6 +89,8 @@ export function openStore(file) {
       if (!rows.length && oldest != null && oldest > seq + 1) return null;
       return rows.map((r) => ({ seq: r.seq, cid: r.cid, b: r.batch, ops: JSON.parse(r.ops) }));
     },
+    /** The number a batch was saved under, if it still is: for one that's sent again. */
+    seqOf: (id, cid, batch) => q.batch.get(id, cid, batch)?.seq ?? null,
     rekey: (id, edit, view) => q.rekey.run(edit, view, id),
     count: () => q.count.get().n,
     close: () => db.close(),

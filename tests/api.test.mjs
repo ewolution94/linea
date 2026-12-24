@@ -160,3 +160,42 @@ test('behind the tunnel the limit counts each visitor, not the tunnel', async ()
   assert.equal((await post('/api/new', {}, from('203.0.113.2'))).status, 201, 'someone else still gets a timeline');
   assert.equal((await post('/api/new')).status, 201, 'and so does the LAN, by its socket');
 });
+
+test('a change whose body is slow, while its page reconnects, leaves the timeline working', async () => {
+  // After a restart every page sends what's waiting and opens its stream again at once. The change
+  // used to be put on a copy of the timeline that nobody had open any more; from then on every
+  // further change failed on its number, until everyone had left.
+  const { edit } = await make();
+  const slow = http.request(`${base}/api/t/${edit}/ops`, { method: 'POST', headers: { 'content-type': 'application/json' } });
+  const answered = new Promise((r) => slow.on('response', (res) => (res.resume(), r(res.statusCode))));
+  slow.write('{"cid":"slow01","b":"one",');
+  await new Promise((r) => setTimeout(r, 50));
+  await (await fetch(`${base}/api/t/${edit}`)).json();
+  const page = await listen(edit, 'since=0&cid=slow01', 1);
+  slow.end('"ops":[{"op":"name","name":"First"}]}');
+  assert.equal(await answered, 200);
+  const next = await fetch(`${base}/api/t/${edit}/ops`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cid: 'other1', b: 'two', ops: [{ op: 'name', name: 'Second' }] }) }).catch(() => null);
+  assert.equal(next?.status, 200, 'the next change is refused');
+  const events = await page.more(page.events.length + 2);
+  assert.deepEqual(events.filter((e) => e.event === 'ops').map((e) => e.data.seq), [1, 2]);
+  page.close();
+});
+
+test('a change sent again after everyone had left is not applied twice', async () => {
+  const { edit } = await make();
+  const batch = { cid: 'again1', b: 'same', ops: [{ op: 'name', name: 'Mine' }] };
+  const { seq } = await (await post(`/api/t/${edit}/ops`, batch)).json();
+  await post(`/api/t/${edit}/ops`, { cid: 'other1', b: 'x', ops: [{ op: 'name', name: 'Newer' }] });
+  assert.equal((await (await post(`/api/t/${edit}/ops`, batch)).json()).seq, seq);
+  assert.equal((await (await fetch(`${base}/api/t/${edit}`)).json()).doc.name, 'Newer');
+});
+
+test('a page whose old connection still hangs is listed once', async () => {
+  const { edit } = await make();
+  const old = await listen(edit, 'since=0&cid=roaming1&name=Old', 1);
+  const now = await listen(edit, 'since=0&cid=roaming1&name=New', 1);
+  const last = now.events.filter((e) => e.event === 'who').at(-1).data;
+  assert.deepEqual(last.map((p) => [p.cid, p.name]), [['roaming1', 'New']]);
+  old.close();
+  now.close();
+});

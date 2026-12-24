@@ -7,6 +7,18 @@
   },
   "notices": [
     {
+      "note": "Changes you make without a connection are kept and go out the next time you open the timeline.",
+      "title": { "en": "Nothing lost in a tunnel", "de": "Im Tunnel geht nichts verloren" },
+      "body": { "de": "Änderungen ohne Verbindung bleiben auf deinem Gerät und werden gesendet, sobald du die Zeitleiste wieder öffnest." },
+      "href": "/"
+    },
+    {
+      "note": "Timelines you can edit stay on your list until you remove them, however many you have.",
+      "title": { "en": "Your list keeps everything", "de": "Deine Liste behält alles" },
+      "body": { "de": "Zeitleisten, die du bearbeiten kannst, bleiben auf deiner Liste, bis du sie entfernst, egal wie viele es sind." },
+      "href": "/"
+    },
+    {
       "note": "Settings says what happens with your data behind a small i beside Feedback.",
       "title": { "en": "Your data, one tap away", "de": "Deine Daten, ein Tipp entfernt" },
       "body": { "de": "In den Einstellungen steht jetzt hinter dem kleinen i neben Feedback, was mit deinen Daten passiert." },

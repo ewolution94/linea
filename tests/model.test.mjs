@@ -109,3 +109,13 @@ test('a timeline beyond the limits does not fit', () => {
   for (let i = 0; i < LIMITS.items; i++) d.items.push({ id: `n${i}`, lane: 'a', name: '', start: 1, end: 2, kind: 'bar', colour: null, note: '' });
   assert.equal(fits(d), false);
 });
+
+test('undo also puts back the end that a new start pushed along', () => {
+  const doc = { name: '', lanes: [{ id: 'a', name: '', colour: 0 }], items: [{ id: 'i', lane: 'a', name: '', start: 10, end: 20, kind: 'bar', colour: null, note: '' }] };
+  const op = { op: 'item', id: 'i', set: { start: 25 } };
+  const back = inverse(doc, [op]);
+  apply(doc, op);
+  assert.deepEqual([doc.items[0].start, doc.items[0].end], [25, 35]);
+  for (const b of back) apply(doc, b);
+  assert.deepEqual([doc.items[0].start, doc.items[0].end], [10, 20]);
+});
