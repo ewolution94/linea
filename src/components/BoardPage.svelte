@@ -16,6 +16,7 @@
   import { SCALES, ZOOM } from '../lib/layout.ts';
   import { ui } from '../lib/prefs.svelte.ts';
   import { nav } from '../lib/router.svelte.ts';
+  import { storage } from '../lib/recent.svelte.ts';
   import { LIMITS } from '../../shared/model.mjs';
   import { t } from '../lib/i18n.svelte.ts';
   import { toast } from '../../vendor/ewo/elements/toaster.js';
@@ -47,6 +48,20 @@
   $effect(() => {
     if (board.problem === 'full') toast(t('state.full', { items: LIMITS.items.toLocaleString(), lanes: LIMITS.lanes }), { tone: 'bad', duration: 6000 });
     else if (board.problem === 'rejected') toast(t('state.rejected'), { tone: 'bad' });
+  });
+
+  // The edit link is the only way back: where the browser doesn't keep it, the page says so and stays at it.
+  const unkept = $derived(!storage.keeps && board.status === 'ready' ? board.editKey : null);
+  let telling = $state(false);
+  $effect(() => {
+    if (!unkept) return;
+    telling = true;
+    const url = `${location.origin}/e/${unkept}`;
+    const copy = () => {
+      telling = false;
+      navigator.clipboard.writeText(url).then(() => toast(t('share.copied'), { tone: 'ok' }), () => toast(t('state.copyFailed'), { tone: 'bad', duration: 6000 }));
+    };
+    return toast(t('state.unkept'), { tone: 'bad', duration: 0, action: { label: t('state.unkeptCopy'), run: copy } });
   });
 
   function rename(value: string) {
@@ -138,7 +153,7 @@
     <Timeline bind:this={timeline} {board} {view} {phone} />
 
     {#if phone && !ro && view.sheet === null}
-      <button type="button" class="fab" aria-label={t('board.add')} onclick={() => view.add()}><Icon name="plus" size={24} /></button>
+      <button type="button" class="fab" class:up={telling} aria-label={t('board.add')} onclick={() => view.add()}><Icon name="plus" size={24} /></button>
     {/if}
 
     <ItemSheet {board} {view} onremove={(id) => timeline?.removeItem(id)} />
@@ -381,6 +396,11 @@
     background: var(--ink);
     color: var(--pop);
     box-shadow: 0 8px 20px rgb(0 0 0 / 0.28);
+  }
+
+  /* Above the message about the link, which stays until it's answered. */
+  .fab.up {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
   }
 
   .state {

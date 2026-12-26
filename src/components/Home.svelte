@@ -6,7 +6,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { go, nav } from '../lib/router.svelte.ts';
-  import { recent, remember, forget } from '../lib/recent.svelte.ts';
+  import { recent, remember, forget, storage } from '../lib/recent.svelte.ts';
   import { ui } from '../lib/prefs.svelte.ts';
   import { example, fromFile } from '../lib/files.ts';
   import { locale, t } from '../lib/i18n.svelte.ts';
@@ -119,9 +119,10 @@
             </li>
           {/each}
         </ul>
-      {:else}
+      {:else if storage.keeps}
         <p class="empty">{t('home.empty')}</p>
       {/if}
+      {#if !storage.keeps}<p class="empty unkept">{t('home.unkept')}</p>{/if}
     </section>
 
     <section class="how">

@@ -47,6 +47,18 @@ function load(): Recent[] {
 
 export const recent = $state<{ list: Recent[] }>({ list: load() });
 
+/** Whether this browser keeps the list at all (a private window may not). */
+function keeps() {
+  try {
+    localStorage.setItem('linea:probe', '1');
+    localStorage.removeItem('linea:probe');
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const storage = $state({ keeps: keeps() });
+
 /** The list on the device is behind this page's: it couldn't be written. */
 let behind = false;
 
@@ -66,6 +78,7 @@ function update(change: (list: Recent[]) => Recent[]) {
   }
   recent.list = next;
   behind = !put(KEY, JSON.stringify(next));
+  storage.keeps = !behind;
 }
 
 addEventListener('storage', (event) => {

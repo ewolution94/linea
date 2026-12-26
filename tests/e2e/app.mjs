@@ -38,6 +38,7 @@ export default {
       key: 'linea:recent',
       value: ({ a, b } = {}) => [{ view: a?.view ?? 'v', edit: a?.edit ?? 'e', name: 'E2E plan', at: 1 }, { view: b?.view ?? 'w', edit: b?.edit ?? 'f', name: 'E2E plan', at: 2 }],
       id: (r) => r?.view,
+      told: '.unkept',
       precious: true, // the edit link is the only way back to a timeline
       save: async (page, t) => {
         await page.goto(`${t.base}/v/${t.data.b.view}`);
@@ -70,6 +71,20 @@ export default {
       const list = await one.evaluate(() => JSON.parse(localStorage.getItem('linea:recent')));
       assert.ok(list.some((r) => r.view === view && r.edit === edit), 'the edit link of the other tab is gone');
       assert.equal(list.length, 2);
+    },
+    'a browser that keeps nothing: the edit link says so, with the link to copy': async (t) => {
+      const page = await t.page(DESK);
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('no', 'SecurityError'); } });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => void (window.copied = text) } });
+      });
+      const { edit, view } = await t.data.make();
+      await page.goto(`${t.base}/e/${edit}`);
+      await page.getByRole('button', { name: 'Copy the link' }).click();
+      await t.until(() => page.evaluate(() => window.copied).then((url) => url === `${t.base}/e/${edit}`), 'the edit link copied');
+      await page.goto(`${t.base}/v/${view}`);
+      await bar(page).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Copy the link' }).count(), 0, 'a view link is somebody else’s to keep');
     },
     'the list keeps every edit link, also past sixty and with a storage full of copies': async (t) => {
       const old = Array.from({ length: 70 }, (_, i) => ({ view: `view${String(i).padStart(18, '0')}`, edit: `edit${String(i).padStart(18, '0')}`, name: `Plan ${i}`, at: 1_700_000_000_000 - i }));

@@ -7,6 +7,12 @@
   },
   "notices": [
     {
+      "note": "Linea tells you when your browser keeps no links, and copies the timeline's link for you.",
+      "title": { "en": "No link gets lost", "de": "Kein Link geht verloren" },
+      "body": { "de": "Merkt sich dein Browser keine Links, etwa in einem privaten Fenster, sagt Linea das und kopiert dir den Link zur Zeitleiste." },
+      "href": "/"
+    },
+    {
       "note": "Changes you make without a connection are kept and go out the next time you open the timeline.",
       "title": { "en": "Nothing lost in a tunnel", "de": "Im Tunnel geht nichts verloren" },
       "body": { "de": "Änderungen ohne Verbindung bleiben auf deinem Gerät und werden gesendet, sobald du die Zeitleiste wieder öffnest." },
