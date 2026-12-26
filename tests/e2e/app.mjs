@@ -28,10 +28,11 @@ export default {
     const load = async (key) => (await (await fetch(`${base}/api/t/${key}`)).json()).doc;
     return { a: await make(), b: await make(), make, ops, load };
   },
+  align: ['header.top', 'main'],
   pages: [
     { name: 'home', path: '/', ready: '.home h1' },
-    { name: 'edit link', path: (d) => `/e/${d.a.edit}`, ready: '.it[data-id="barA"]' },
-    { name: 'view link', path: (d) => `/v/${d.b.view}`, ready: '.it[data-id="barA"]' },
+    { name: 'edit link', align: 'the timeline fills the screen', path: (d) => `/e/${d.a.edit}`, ready: '.it[data-id="barA"]' },
+    { name: 'view link', align: 'the timeline fills the screen', path: (d) => `/v/${d.b.view}`, ready: '.it[data-id="barA"]' },
   ],
   storage: [
     {
